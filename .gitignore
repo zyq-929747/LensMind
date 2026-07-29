@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+.idea/
+.vscode/
+
+# Conda / virtual environments
+.conda/
+.venv/
+venv/
+
+# Runtime data (keep directory placeholders only)
+data/images/*
+!data/images/.gitkeep
+data/database/*
+!data/database/.gitkeep
+
