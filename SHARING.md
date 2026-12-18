@@ -192,13 +192,14 @@ conda run --no-capture-output -n lensmind python -m streamlit run app.py --serve
 
 默认分享包不包含发送者的：
 
-- `data/images/` 中的照片。
+- `data/images/` 和 `data/portrait_images/` 中的照片。
+- `data/annotations/` 中的真实标注 CSV 和照片拼图。
 - SQLite 数据库。
 - Conda 环境。
 - CLIP 模型权重和缓存。
 - 自动化测试产物。
 
-接收者的照片和分析结果只保存在其本机项目目录中。
+接收者的照片、标注和分析结果只保存在其本机项目目录中。
 
 ## 12. 发送者重新生成分享包
 

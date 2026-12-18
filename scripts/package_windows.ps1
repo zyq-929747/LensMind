@@ -29,7 +29,7 @@ $RootFiles = @(
     "setup_lensmind.bat",
     "start_lensmind.bat"
 )
-$SourceDirectories = @(".streamlit", "src", "scripts")
+$SourceDirectories = @(".streamlit", "src", "scripts", "docs")
 if ($IncludeTests) { $SourceDirectories += "tests" }
 
 $Files = New-Object System.Collections.Generic.List[System.IO.FileInfo]
@@ -47,7 +47,14 @@ foreach ($RelativeDirectory in $SourceDirectories) {
     } | ForEach-Object { $Files.Add($_) }
 }
 
-foreach ($Placeholder in @("data/images/.gitkeep", "data/database/.gitkeep")) {
+# 仅保留空目录和报告结构说明；真实照片、标注 CSV、照片拼图和数据库不进入分享包。
+foreach ($Placeholder in @(
+    "data/images/.gitkeep",
+    "data/database/.gitkeep",
+    "data/annotations/.gitkeep",
+    "data/portrait_images/.gitkeep",
+    "reports/README.md"
+)) {
     $Path = Join-Path $ProjectRoot $Placeholder
     if (Test-Path -LiteralPath $Path -PathType Leaf) {
         $Files.Add((Get-Item -LiteralPath $Path))

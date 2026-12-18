@@ -37,7 +37,7 @@ class OpenAIClipClassifier:
         preprocess: Any,
         device: str,
     ) -> None:
-        """保存模型依赖并一次性计算八类风格文本向量。"""
+        """保存模型依赖，并一次性计算两种策略的八类文本向量。"""
 
         self._torch = torch_module
         self._clip = clip_module
@@ -45,15 +45,21 @@ class OpenAIClipClassifier:
         self._preprocess = preprocess
         self.device = device
         self.model_name = MODEL_NAME
-        self._text_features = self._build_text_features()
+        self._text_features_by_strategy = {
+            strategy: self._build_text_features(strategy)
+            for strategy in ("single", "multi")
+        }
 
-    def _build_text_features(self) -> Any:
-        """对每类多个提示词向量取平均并归一化。"""
+    def _build_text_features(self, prompt_strategy: str = "multi") -> Any:
+        """single 使用每类首条提示词；multi 使用每类提示词均值并归一化。"""
 
+        if prompt_strategy not in {"single", "multi"}:
+            raise ValueError(f"不支持的提示词策略：{prompt_strategy}")
         style_features = []
         with self._torch.no_grad():
             for prompts in STYLE_PROMPTS.values():
-                tokens = self._clip.tokenize(list(prompts)).to(self.device)
+                selected_prompts = prompts[:1] if prompt_strategy == "single" else prompts
+                tokens = self._clip.tokenize(list(selected_prompts)).to(self.device)
                 prompt_features = self._model.encode_text(tokens).float()
                 prompt_features /= prompt_features.norm(dim=-1, keepdim=True)
                 mean_feature = prompt_features.mean(dim=0, keepdim=True)
@@ -61,17 +67,22 @@ class OpenAIClipClassifier:
                 style_features.append(mean_feature)
         return self._torch.cat(style_features, dim=0)
 
-    def analyze(self, image_path: Path) -> ClipAnalysis:
-        """对单张图片执行零样本风格识别并返回相对匹配分数。"""
+    def _infer(
+        self,
+        image_path: Path,
+        prompt_strategy: str,
+    ) -> tuple[list[float], list[StyleScore]]:
+        """共享图片编码与排序逻辑，保证页面和离线评测使用同一模型实现。"""
 
         try:
+            text_features = self._text_features_by_strategy[prompt_strategy]
             with Image.open(image_path) as image:
                 image_tensor = self._preprocess(image.convert("RGB")).unsqueeze(0).to(self.device)
             with self._torch.no_grad():
                 image_features = self._model.encode_image(image_tensor).float()
                 image_features /= image_features.norm(dim=-1, keepdim=True)
                 scale = self._model.logit_scale.exp()
-                probabilities = (scale * image_features @ self._text_features.T).softmax(dim=-1)[0]
+                probabilities = (scale * image_features @ text_features.T).softmax(dim=-1)[0]
             scores = probabilities.detach().cpu().tolist()
             embedding = image_features[0].detach().cpu().tolist()
         except Exception as exc:
@@ -85,7 +96,19 @@ class OpenAIClipClassifier:
             key=lambda item: item.score,
             reverse=True,
         )
+        return embedding, ranked
+
+    def analyze(self, image_path: Path) -> ClipAnalysis:
+        """保持原页面行为：使用多提示词均值并返回 embedding 与 Top-3。"""
+
+        embedding, ranked = self._infer(image_path, "multi")
         return ClipAnalysis(embedding=tuple(embedding), top3=tuple(ranked[:3]))
+
+    def rank(self, image_path: Path, prompt_strategy: str = "multi") -> tuple[StyleScore, ...]:
+        """供离线评测使用，返回八类完整排序，避免只保存 Top-3 丢失信息。"""
+
+        _, ranked = self._infer(image_path, prompt_strategy)
+        return tuple(ranked)
 
 
 @st.cache_resource(show_spinner=False)

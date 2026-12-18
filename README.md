@@ -2,6 +2,8 @@
 
 LensMind 是一个 Python 课程大作业：使用传统图像特征和预训练视觉模型，对摄影作品进行风格识别与辅助策展。
 
+当前新增 **LensMind Portrait** 数据与评测基础：新写真放入 `data/portrait_images/`，使用 `data/annotations/portrait_labels.csv` 分任务标注。数据库支持数据版本、拍摄组、人工复核、模型预测、实验记录和人工选片结果。请先阅读 [人像标注规范](docs/PORTRAIT_ANNOTATION_GUIDE.md) 与 [评测方案](docs/PORTRAIT_EVALUATION_PLAN.md)。
+
 当前版本已完成：
 
 - JPEG、PNG 和 WebP 图片扫描。
@@ -147,37 +149,86 @@ Local URL: http://localhost:8501
 
 当前不支持 Sony ARW 等 RAW 格式。
 
-## 三、运行测试
+## 三、人工标注与提示词对比实验
 
-执行环境：VS Code PowerShell 终端。  
-当前目录：项目根目录。
+新增评测链路可比较每类首条提示词（`single`）和每类三条提示词均值（`multi`），并输出可复核的实验报告。
+
+1. 阅读 [人工标注规范](docs/ANNOTATION_GUIDE.md)。
+2. 打开 `data/annotations/labels.csv`，填写八类 `label`，复核后把 `reviewed` 改为 `yes`。
+3. 新图片需要加入模板时执行以下命令；它会拒绝覆盖已有标注：
+
+```powershell
+conda run --no-capture-output -n lensmind python scripts/create_annotation_template.py --split dev
+```
+
+4. 在开发集上运行提示词对比：
+
+```powershell
+conda run --no-capture-output -n lensmind python scripts/evaluate.py --split dev --output-dir reports/clip_eval_dev
+```
+
+5. 冻结提示词后，在复核过的最终测试集上运行：
+
+```powershell
+conda run --no-capture-output -n lensmind python scripts/evaluate.py --split test --require-reviewed --output-dir reports/clip_eval_test
+```
+
+报告包含 `metrics.json`、`predictions.csv`、`badcases.csv`、两种策略的混淆矩阵和对比图。指标包括 Top-1 Accuracy、Macro-F1、Top-3 命中率、逐类精确率／召回率／F1，以及均值、P50 和 P95 推理耗时。推理失败会保留并计为未命中，同时报告覆盖率。
+
+不要在未填写人工标注、未实际运行模型时引用任何准确率或提升百分比。
+
+## 四、质量保障与自动化测试
+
+当前包含 **40 项 unittest**：23 项覆盖风格评测与报告，3 项覆盖标注模板，9 项覆盖人像多任务标注，5 项覆盖 SQLite 数据版本、预测和实验记录。测试使用合成数据，不需要下载 CLIP 权重，也不依赖个人写真。
+
+执行环境：VS Code PowerShell 终端。当前目录为项目根目录。
+
+```powershell
+conda run --no-capture-output -n lensmind python -m unittest discover -s tests -v
+```
+
+也可以在安装 `.[dev]` 后使用 pytest 运行同一套测试：
 
 ```powershell
 conda run --no-capture-output -n lensmind python -m pytest
 ```
 
-预期结果：所有测试通过，命令退出码为 0。
+质量交付物：
 
-## 四、策展结果说明
+- [测试计划与用例清单](docs/TEST_PLAN.md)：测试范围、40 项用例分布和验收标准。
+- [Badcase 分类与闭环](docs/BADCASE_ANALYSIS.md)：数据、标注、模型和工程异常的分类及复验方式。
+- [回归报告](docs/REGRESSION_REPORT.md)：实际测试环境、结果和未执行项。
+- [GitHub Actions 自动测试](.github/workflows/tests.yml)：推送和 Pull Request 时在 Python 3.11 环境重新运行全部测试。
+
+问题处理遵循“报告发现 → 分类与复现 → 修复 → 增加回归用例 → 全量复验”。推理失败会写入预测与 Badcase 文件，并计为未命中，不会为了让指标更好看而删除失败样本。
+
+## 五、策展结果说明
 
 - CLIP 输出黑白、复古、电影感、极简、清新明亮、暗调情绪、高饱和和纪实八类中的 Top-3。
-- CLIP 分数是八类固定标签之间的相对匹配度，不是经人工真值标注验证的准确率。
+- CLIP 分数是八类固定标签之间的相对匹配度；只有带人工真值的独立评测才能计算准确率。
 - PCA 仅用于观察 CLIP 视觉特征的相似性，不代表真实类别边界。
 - CSV 使用 UTF-8 BOM，可直接用 Excel 打开，且不导出长 embedding。
+- FID 不适用于本项目的风格分类评测。
 
-## 五、项目目录
+## 六、项目目录
 
 - `app.py`：Streamlit 入口。
-- `data/images/`：放置待分析照片。
-- `data/database/`：保存 SQLite 数据库。
-- `src/lensmind/`：项目核心代码。
-- `tests/`：自动化测试。
-- `scripts/`：环境检查、Windows 安装和分发脚本。
+- `data/images/`：放置待分析照片，默认不上传。
+- `data/annotations/`：本地人工标注表，CSV 默认不上传。
+- `data/database/`：保存 SQLite 数据库，默认不上传。
+- `docs/ANNOTATION_GUIDE.md`：标签定义、歧义处理和数据集纪律。
+- `docs/TEST_PLAN.md`：测试范围、用例清单和验收标准。
+- `docs/BADCASE_ANALYSIS.md`：问题分类、分析证据与闭环流程。
+- `docs/REGRESSION_REPORT.md`：真实回归执行记录。
+- `reports/`：真实实验输出及报告格式说明，生成结果默认不上传。
+- `src/lensmind/evaluation.py`：标注校验、推理记录和指标计算。
+- `scripts/evaluate.py`：模型加载、策略对比与报告生成。
+- `tests/`：40 项自动化测试。
 - `SHARING.md`：接收者使用分享包的详细说明。
 
-请勿将照片、数据库、模型权重或 Conda 环境提交到代码仓库。
+请勿将照片、照片拼图、真实标注、数据库、模型权重或 Conda 环境提交到代码仓库。
 
-## 六、生成 Windows 分享包
+## 七、生成 Windows 分享包
 
 发送者在 VS Code PowerShell 终端、项目根目录执行：
 

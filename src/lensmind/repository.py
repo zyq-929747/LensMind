@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,11 +29,23 @@ def _connect(database_path: Path) -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def _connected(database_path: Path) -> Iterator[sqlite3.Connection]:
+    """提交或回滚后关闭连接，避免 Windows 下残留数据库文件锁。"""
+
+    connection = _connect(database_path)
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
+
+
 def initialize_database(database_path: Path) -> None:
     """创建阶段二所需表与索引；重复调用不会清空已有数据。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS images (
@@ -92,7 +106,7 @@ def is_cached(database_path: Path, relative_path: str, sha256: str) -> bool:
     """判断相同路径和内容是否已经得到当前版本的成功或失败结果。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             row = connection.execute(
                 """
                 SELECT i.status, i.sha256, a.feature_version
@@ -125,7 +139,7 @@ def save_success(
 
     now = _utc_now()
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO images (
@@ -213,7 +227,7 @@ def save_error(
     """保存单张图片错误并清除其已经失效的旧分析结果。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO images (
@@ -258,7 +272,7 @@ def list_image_records(database_path: Path) -> list[ImageRecord]:
     """读取页面展示需要的全部图片记录，成功结果排在错误结果之前。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             rows = connection.execute(
                 """
                 SELECT
@@ -284,7 +298,7 @@ def list_clip_candidates(database_path: Path) -> list[ClipCandidate]:
     """读取传统特征成功、可供 CLIP 分析的图片路径与哈希。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             rows = connection.execute(
                 """
                 SELECT i.relative_path, i.sha256
@@ -309,7 +323,7 @@ def is_clip_cached(
     """按图片内容、模型名称和提示词版本判断 CLIP 结果是否可复用。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             row = connection.execute(
                 """
                 SELECT i.sha256, a.image_sha256, a.model_name,
@@ -352,7 +366,7 @@ def save_clip_result(
     )
     embedding_json = json.dumps(result.embedding)
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             cursor = connection.execute(
                 """
                 UPDATE analysis_results
@@ -392,7 +406,7 @@ def save_clip_failure(
     """保存单图 CLIP 错误，同时保留其传统图像特征。"""
 
     try:
-        with _connect(database_path) as connection:
+        with _connected(database_path) as connection:
             cursor = connection.execute(
                 """
                 UPDATE analysis_results

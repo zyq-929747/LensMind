@@ -16,6 +16,15 @@ venv/
 # Runtime data (keep directory placeholders only)
 data/images/*
 !data/images/.gitkeep
+data/portrait_images/*
+!data/portrait_images/.gitkeep
 data/database/*
 !data/database/.gitkeep
+data/annotations/*
+!data/annotations/.gitkeep
+!data/annotations/*.example.csv
+
+# Generated experiment artifacts (keep the report schema)
+reports/*
+!reports/README.md
 

@@ -1,4 +1,5 @@
 ﻿[CmdletBinding()]
+# 保留 UTF-8 BOM，确保 Windows PowerShell 5.1 正确读取中文输出。
 param(
     [switch]$SkipModel,
     [switch]$CreateSamples
