@@ -25,6 +25,7 @@ dev = [
 model = [
     "torch==2.10.0",
     "torchvision==0.25.0",
+    "setuptools>=69,<81",
     "ftfy>=6,<7",
     "regex>=2024.0.0",
     "tqdm>=4,<5",

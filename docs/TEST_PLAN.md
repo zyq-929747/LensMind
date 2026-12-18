@@ -31,7 +31,9 @@ python -m unittest discover -s tests -v
 | `tests/test_annotation_template.py` | 3 | 图片递归扫描、排序、覆盖保护、空目录异常 |
 | `tests/test_portrait_annotations.py` | 9 | 人像标注同步、人工字段保留、数据泄漏和字段合法性 |
 | `tests/test_portrait_repository.py` | 5 | 表结构兼容、Upsert、预测失败、实验配置与指标持久化 |
-| **合计** | **40** | 全部使用 unittest，可由 CI 重复执行 |
+| `tests/test_styles.py` | 5 | 提示词版本注册、未知版本拒绝与命令行参数 |
+| `tests/test_portrait_attribute_evaluation.py` | 8 | 默认配置、场景提示词、裁剪框、Top-k 与多标签指标 |
+| **合计** | **53** | 全部使用 unittest，可由 CI 重复执行 |
 
 ## 4. 代表性测试用例
 
@@ -62,7 +64,7 @@ python -m unittest discover -s tests -v
 3. **复现**：保留最小输入、执行命令、预期结果、实际结果和错误日志。
 4. **修复**：限定修改范围，不通过删除困难样本或改变指标分母掩盖问题。
 5. **补测**：每个已修复的代码缺陷增加或更新对应自动化用例。
-6. **复验**：重新运行全部 40 项或更多测试，并在 `docs/REGRESSION_REPORT.md` 记录真实结果。
+6. **复验**：重新运行全部 53 项或更多测试，并在 `docs/REGRESSION_REPORT.md` 记录真实结果。
 
 ## 6. 发布验收标准
 

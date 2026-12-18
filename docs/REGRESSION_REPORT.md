@@ -42,3 +42,15 @@
 - GitHub Actions 已配置为在 Python 3.11 中安装依赖并运行同一套测试；实际云端结果以仓库 Actions 页面为准，不在运行前预填通过状态。
 
 因此，本次可以确认的结论是：**评测与数据链路在干净 Python 3.11 环境中通过 40 项自动化测试**。不能据此推导真实写真集上的模型效果。
+
+## 5. 属性评测与提示词版本补充回归
+
+- **日期**：2026-12-18。
+- **模型环境**：Windows，CPython 3.11.9，torch 2.10.0+cpu，torchvision 0.25.0+cpu，openai-clip 1.0.1；实际加载 OpenAI CLIP `ViT-B/32`，CUDA 不可用。
+- **自动化命令**：`python -m unittest discover -s tests`，实际 `Ran 53 tests in 1.996s`，`OK`；随后 `python -m pytest` 为 `53 passed, 28 subtests passed`。
+- **真实模型命令**：`python scripts/evaluate_portrait_attributes.py --split dev --require-reviewed --device cpu`。
+- **真实数据范围**：60 张已复核开发集写真，全部推理成功，失败数为 0；照片、标注与生成报告均保留在本地。
+- **默认配置**：`scene-v2`、`clothing-region`、随机种子 42；场景 Top-1 为 66.67%，Macro-F1 为 81.50%，Top-3 为 98.33%；服装类型 Top-2 Micro-F1 为 74.42%，服装颜色 Top-2 Micro-F1 为 68.16%。
+- **性能记录**：最近一次 CPU 三任务平均耗时为 122.20 ms／张；耗时是单次运行测量值，不作为跨设备性能承诺。
+
+本节是前序 40 项干净基础环境回归的补充，不改写历史记录。新增结果只说明当前开发集与本地环境，不代表独立测试集或新拍摄组上的泛化能力；完整对照指标、未提升项和类别覆盖限制见根目录 README。GitHub Actions 结果仍以推送后的实际运行记录为准。

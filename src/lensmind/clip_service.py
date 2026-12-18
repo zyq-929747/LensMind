@@ -9,7 +9,7 @@ import streamlit as st
 from PIL import Image
 
 from lensmind.models import ClipAnalysis, StyleScore
-from lensmind.styles import MODEL_NAME, STYLE_PROMPTS
+from lensmind.styles import MODEL_NAME, PROMPT_VERSION, get_style_prompts
 
 
 class ModelUnavailableError(RuntimeError):
@@ -36,8 +36,9 @@ class OpenAIClipClassifier:
         model: Any,
         preprocess: Any,
         device: str,
+        prompt_version: str = PROMPT_VERSION,
     ) -> None:
-        """保存模型依赖，并一次性计算两种策略的八类文本向量。"""
+        """保存模型依赖，并按固定提示词版本预计算两种策略的文本向量。"""
 
         self._torch = torch_module
         self._clip = clip_module
@@ -45,6 +46,8 @@ class OpenAIClipClassifier:
         self._preprocess = preprocess
         self.device = device
         self.model_name = MODEL_NAME
+        self.prompt_version = prompt_version
+        self._style_prompts = get_style_prompts(prompt_version)
         self._text_features_by_strategy = {
             strategy: self._build_text_features(strategy)
             for strategy in ("single", "multi")
@@ -57,7 +60,7 @@ class OpenAIClipClassifier:
             raise ValueError(f"不支持的提示词策略：{prompt_strategy}")
         style_features = []
         with self._torch.no_grad():
-            for prompts in STYLE_PROMPTS.values():
+            for prompts in self._style_prompts.values():
                 selected_prompts = prompts[:1] if prompt_strategy == "single" else prompts
                 tokens = self._clip.tokenize(list(selected_prompts)).to(self.device)
                 prompt_features = self._model.encode_text(tokens).float()
@@ -91,7 +94,7 @@ class OpenAIClipClassifier:
         ranked = sorted(
             (
                 StyleScore(label=label, score=round(float(score) * 100.0, 2))
-                for label, score in zip(STYLE_PROMPTS, scores, strict=True)
+                for label, score in zip(self._style_prompts, scores, strict=True)
             ),
             key=lambda item: item.score,
             reverse=True,

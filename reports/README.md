@@ -23,3 +23,5 @@ reports/clip_eval_dev/
 - 混淆矩阵只包含成功返回 Top-1 的样本；失败数单独报告，不会被静默删除。
 - 延迟只统计成功推理样本，并报告均值、P50 和 P95。
 - 当前数据只用于零样本分类评测，不使用 FID 等生成图像指标。
+
+人像属性评测由 `scripts/evaluate_portrait_attributes.py` 生成，默认输出到 `reports/portrait_attributes_eval_dev_v2/`，包含 `metrics.json`、`experiment_config.json`、`predictions.csv` 和 `badcases.csv`。场景报告 Accuracy、Macro-F1 与 Top-3；服装类型和颜色报告 Top-1／Top-2 的 Micro-F1、Macro-F1、完全匹配率及逐标签统计。Top-k 未做阈值校准，所有真实生成目录均默认忽略，不上传私人写真、标注或逐张预测。

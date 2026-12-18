@@ -26,7 +26,7 @@ from lensmind.evaluation import (  # noqa: E402
     run_evaluation,
     select_annotations,
 )
-from lensmind.styles import MODEL_NAME, PROMPT_VERSION, STYLE_PROMPTS  # noqa: E402
+from lensmind.styles import MODEL_NAME, PROMPT_REGISTRY, PROMPT_VERSION, STYLE_PROMPTS  # noqa: E402
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -188,7 +188,7 @@ def save_reports(
     _plot_metrics_comparison(metrics_by_strategy, output_dir / "metrics_comparison.png")
 
 
-def _load_ranker(model_name: str, requested_device: str, seed: int):
+def _load_ranker(model_name: str, requested_device: str, seed: int, prompt_version: str):
     """延迟导入模型依赖；纯指标测试不需要安装 PyTorch 或 Streamlit。"""
 
     try:
@@ -217,7 +217,9 @@ def _load_ranker(model_name: str, requested_device: str, seed: int):
     try:
         model, preprocess = clip.load(model_name, device=device, jit=False)
         model.eval()
-        classifier = OpenAIClipClassifier(torch, clip, model, preprocess, device)
+        classifier = OpenAIClipClassifier(
+            torch, clip, model, preprocess, device, prompt_version=prompt_version
+        )
     except Exception as exc:
         raise RuntimeError(f"无法加载 CLIP {model_name}（设备 {device}）：{exc}") from exc
 
@@ -240,6 +242,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", default="dev", help="评测切片，开发用 dev，最终测试用 test。")
     parser.add_argument("--require-reviewed", action="store_true", help="仅评测 reviewed=yes 的样本。")
     parser.add_argument("--model-name", default=MODEL_NAME, choices=[MODEL_NAME])
+    parser.add_argument(
+        "--prompt-version",
+        default=PROMPT_VERSION,
+        choices=list(PROMPT_REGISTRY),
+        help="提示词版本；默认 styles-v1，历史报告不会被覆盖。",
+    )
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -257,7 +265,9 @@ def main() -> int:
     try:
         annotations = load_annotations(args.manifest, args.image_dir)
         selected = select_annotations(annotations, args.split, args.require_reviewed)
-        rank_image, device = _load_ranker(args.model_name, args.device, args.seed)
+        rank_image, device = _load_ranker(
+            args.model_name, args.device, args.seed, args.prompt_version
+        )
         records = run_evaluation(selected, rank_image, args.strategies)
         metrics_by_strategy = {
             strategy: calculate_metrics(
@@ -273,7 +283,7 @@ def main() -> int:
             "split": args.split,
             "require_reviewed": args.require_reviewed,
             "model_name": args.model_name,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": args.prompt_version,
             "device": device,
             "seed": args.seed,
             "strategies": args.strategies,

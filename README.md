@@ -10,7 +10,8 @@ LensMind 是一个 Python 课程大作业：使用传统图像特征和预训练
 - 图片尺寸、格式、EXIF 拍摄时间提取。
 - 亮度、饱和度、对比度和暖冷色倾向分析。
 - SQLite 持久化和基于 SHA-256 的增量缓存。
-- OpenAI 官方 CLIP `ViT-B/32` 八类摄影风格识别。
+- OpenAI 官方 CLIP `ViT-B/32` 八类摄影风格识别与提示词版本化评测。
+- 人像场景分类、服装类型与服装颜色的零样本属性评测，支持服装区域裁剪对照。
 - Plotly 统计图、PCA 相似度投影、风格筛选画廊和 CSV 导出。
 
 模型依赖或权重不可用时，传统图像特征功能仍可正常使用。
@@ -177,9 +178,44 @@ conda run --no-capture-output -n lensmind python scripts/evaluate.py --split tes
 
 不要在未填写人工标注、未实际运行模型时引用任何准确率或提升百分比。
 
+### 人像场景与服装属性评测
+
+属性评测使用 `data/annotations/portrait_labels_grouped.csv` 中的 `scene`、`clothing_type`、`clothing_color` 和 `reviewed` 字段。默认配置为已通过开发集对照的 `scene-v2` 场景提示词与 `clothing-region` 服装区域裁剪：
+
+```powershell
+conda run --no-capture-output -n lensmind python scripts/evaluate_portrait_attributes.py --split dev --require-reviewed
+```
+
+原始基线仍可完整复现，且不会覆盖新报告：
+
+```powershell
+conda run --no-capture-output -n lensmind python scripts/evaluate_portrait_attributes.py --split dev --require-reviewed --scene-prompt-version scene-v1 --clothing-input full --output-dir reports/portrait_attributes_eval_dev_v1
+```
+
+2026-12-18 在 60 张已复核开发集写真上使用 CLIP `ViT-B/32` 实际运行，失败数为 0。以下为同一批数据的对照结果，数值均为百分比：
+
+| 指标 | V1 原图基线 | 当前默认方案 |
+| --- | ---: | ---: |
+| 场景 Top-1 Accuracy | 55.00 | **66.67** |
+| 场景 Macro-F1 | 72.28 | **81.50** |
+| 场景 Top-3 命中率 | 91.67 | **98.33** |
+| 服装类型 Top-1 Micro-F1 | 47.74 | **55.48** |
+| 服装类型 Top-2 Micro-F1 | 69.77 | **74.42** |
+| 服装类型 Top-2 完全匹配率 | 33.33 | **41.67** |
+| 服装颜色 Top-1 Micro-F1 | 57.67 | **58.90** |
+| 服装颜色 Top-2 Micro-F1 | 66.37 | **68.16** |
+| 服装颜色 Top-2 Macro-F1 | 66.51 | **73.07** |
+| 服装颜色 Top-2 完全匹配率 | 40.00 | **41.67** |
+
+当前默认方案共享场景与服装计算，并对服装区域额外编码一次；最近一次 CPU 对照运行中，三任务平均耗时由 72.10 增至 122.20 ms／张（耗时会随运行环境波动）。服装类型 Top-2 Macro-F1 由 66.78 小幅降至 66.44，因此不宣称所有指标均有提升。普通中心裁剪、原图融合和动态 Top-k 未稳定优于基线，没有设为默认。
+
+风格任务保留 V1：单提示词 Top-1／Macro-F1／Top-3 为 36.67／24.04／71.67，多提示词为 45.00／16.89／71.67。V2 与 V2.1 未稳定超过 V1，不作为默认。
+
+**结论边界**：以上均为开发集结果，不是独立测试集成绩。场景只有室内场景、自然环境两类有真实样本；服装颜色只有黑、白、红、蓝四类有真实样本。服装 Top-1／Top-2 是未做阈值校准的零样本基线，停车场与蓝色制服仍是主要 Badcase。私人写真、真实标注和生成报告均由 `.gitignore` 排除，仓库只保留代码、聚合指标和复现方法。
+
 ## 四、质量保障与自动化测试
 
-当前包含 **40 项 unittest**：23 项覆盖风格评测与报告，3 项覆盖标注模板，9 项覆盖人像多任务标注，5 项覆盖 SQLite 数据版本、预测和实验记录。测试使用合成数据，不需要下载 CLIP 权重，也不依赖个人写真。
+当前包含 **53 项 unittest**：23 项覆盖风格评测与报告，3 项覆盖标注模板，9 项覆盖人像多任务标注，5 项覆盖 SQLite 数据版本、预测和实验记录，5 项覆盖提示词版本，8 项覆盖人像属性评测。测试使用合成数据，不需要下载 CLIP 权重，也不依赖个人写真。
 
 执行环境：VS Code PowerShell 终端。当前目录为项目根目录。
 
@@ -221,9 +257,11 @@ conda run --no-capture-output -n lensmind python -m pytest
 - `docs/BADCASE_ANALYSIS.md`：问题分类、分析证据与闭环流程。
 - `docs/REGRESSION_REPORT.md`：真实回归执行记录。
 - `reports/`：真实实验输出及报告格式说明，生成结果默认不上传。
-- `src/lensmind/evaluation.py`：标注校验、推理记录和指标计算。
-- `scripts/evaluate.py`：模型加载、策略对比与报告生成。
-- `tests/`：40 项自动化测试。
+- `src/lensmind/evaluation.py`：标注校验、推理记录和分类指标计算。
+- `src/lensmind/portrait_attribute_evaluation.py`：场景提示词、服装裁剪与多标签指标。
+- `scripts/evaluate.py`：风格模型加载、提示词策略对比与报告生成。
+- `scripts/evaluate_portrait_attributes.py`：场景和服装真实评测与报告生成。
+- `tests/`：53 项自动化测试。
 - `SHARING.md`：接收者使用分享包的详细说明。
 
 请勿将照片、照片拼图、真实标注、数据库、模型权重或 Conda 环境提交到代码仓库。
