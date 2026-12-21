@@ -1,6 +1,6 @@
 # LensMind
 
-LensMind 是一个 Python 课程大作业：使用传统图像特征和预训练视觉模型，对摄影作品进行风格识别与辅助策展。
+LensMind 是一个 Python 项目：使用传统图像特征和预训练视觉模型，对摄影作品进行风格识别与辅助策展。
 
 当前新增 **LensMind Portrait** 数据与评测基础：新写真放入 `data/portrait_images/`，使用 `data/annotations/portrait_labels.csv` 分任务标注。数据库支持数据版本、拍摄组、人工复核、模型预测、实验记录和人工选片结果。请先阅读 [人像标注规范](docs/PORTRAIT_ANNOTATION_GUIDE.md) 与 [评测方案](docs/PORTRAIT_EVALUATION_PLAN.md)。
 
